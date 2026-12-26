@@ -1,5 +1,5 @@
 export const origins = Object.freeze(['https://dns.google/*','https://ipinfo.io/*']);
-export const DNS_TYPES = Object.freeze({A:1,AAAA:28,NS:2,MX:15,TXT:16});
+export const DNS_TYPES = Object.freeze({A:1,AAAA:28,NS:2,MX:15,TXT:16,CNAME:5,CAA:257,SOA:6});
 export function clean(value,max=300) {
   return typeof value==='string' ? value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,' ').slice(0,max).trim() : '';
 }
@@ -36,8 +36,9 @@ export function dnsURL(host,type) {
   const valid=targetFromURL('https://'+host);
   // DMARC names are generated from a validated host (not arbitrary input).
   if (!valid?.external||valid.ipLiteral||valid.host!==host) {
-    if(!host.startsWith('_dmarc.'))throw Error('Invalid DNS name');
-    const base=host.slice(7);const t=targetFromURL('https://'+base);
+    const special=host.match(/^(?:_dmarc\.|[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\._domainkey\.)(.+)$/);
+    if(!special)throw Error('Invalid DNS name');
+    const base=special[1];const t=targetFromURL('https://'+base);
     if(type!=='TXT'||!t?.external||t.ipLiteral||t.host!==base)throw Error('Invalid DMARC name');
   }
   const url=new URL('https://dns.google/resolve');
@@ -46,7 +47,7 @@ export function dnsURL(host,type) {
 export function parseDNS(payload,type) {
   if(!payload||payload.Status!==0)return {status:payload?.Status===3?'NXDOMAIN':'Unavailable',records:[]};
   const records=Array.isArray(payload.Answer)?payload.Answer.slice(0,40).filter(r=>r?.type===DNS_TYPES[type]&&typeof r.data==='string').map(r=>clean(r.data,600)).filter(Boolean):[];
-  return {status:'NOERROR',records:[...new Set(records)].slice(0,12)};
+  return {status:'NOERROR',records:[...new Set(records)].slice(0,12),...(typeof payload.AD==='boolean'?{authenticated:payload.AD}:{})};
 }
 export function geoURL(ip) {
   if(!publicIP(ip))throw Error('Not public IP');
@@ -86,4 +87,27 @@ export async function lookupPublic(target,fetcher=fetch,signal) {
   const unique=[...new Set(ips)];const chosen=[unique.find(ip=>!ip.includes(':')),unique.find(ip=>ip.includes(':'))].filter(Boolean);
   const geo=await Promise.all(chosen.map(async ip=>{try{return parseGeo(await getJSON(geoURL(ip),fetcher,signal),ip)??{ip,country:'Unavailable',city:'Unavailable',asn:'Unavailable',provider:'Unavailable'};}catch{return {ip,country:'Unavailable',city:'Unavailable',asn:'Unavailable',provider:'Unavailable'};}}));
   return {records,ips:unique,geo,source:'Google Public DNS + IPinfo public API',scope:'DNS answers for exact hostname; not the observed connection IP. IP geolocation and network organization are estimates; CDN, anycast, proxy or VPN may obscure origin.'};
+}
+
+export function dkimName(host,selector) {
+  if(typeof selector!=='string'||!(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(selector)))throw Error('Enter a single valid selector (letters, digits, hyphens)');
+  const name=selector+'._domainkey.'+host;
+  if(name.length>253)throw Error('DNS name too long');
+  dnsURL(name,'TXT');return name;
+}
+export async function lookupDKIM(target,selector,fetcher=fetch,signal) {
+  if(!target?.external||target.ipLiteral)throw Error('Public domain required');
+  const name=dkimName(target.host,selector);
+  const data=parseDNS(await getJSON(dnsURL(name,'TXT'),fetcher,signal),'TXT');
+  return {name,status:data.status,records:data.records.filter(r=>/(?:^|[;\s"])p\s*=/i.test(r))};
+}
+export function cdnIndicator(net) {
+  const aliases=net?.records?.CNAME?.records??[];
+  const rules=[['Cloudflare',/(?:^|\.)cloudflare\.net\.?$/i],['Amazon CloudFront',/(?:^|\.)cloudfront\.net\.?$/i],['Akamai',/(?:^|\.)(?:akamaiedge\.net|akamai\.net|edgekey\.net)\.?$/i],['Fastly',/(?:^|\.)fastly\.net\.?$/i],['Azure Front Door',/(?:^|\.)azurefd\.net\.?$/i]];
+  for(const [label,re] of rules)if(aliases.some(s=>re.test(s)))return label+' (CNAME indicator)';
+  if(net?.geo?.some(g=>g.asn==='AS13335'))return 'Cloudflare (network indicator)';
+  return net?'Not identified':'Unavailable';
+}
+export function dnssecIndicator(record) {
+  return record?.status==='NOERROR'&&record.authenticated===true?'Authenticated by resolver (A response)':record?.status==='NOERROR'&&record.authenticated===false?'Not authenticated (unsigned or unvalidated)':'Unavailable';
 }

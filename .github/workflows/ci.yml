@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --test
-      - run: node --check model.mjs && node --check inspect.mjs && node --check popup.mjs
+      - run: node --check model.mjs && node --check inspect.mjs && node --check popup.mjs && node --check diagnostics.mjs

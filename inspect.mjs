@@ -16,6 +16,10 @@ export function inspectPage() {
   for(let i=0;i<Math.min(forms.length,cap);i++){try{const u=new URL(forms[i].getAttribute('action')||location.href,document.baseURI);if(u.protocol==='http:')insecureForms++;}catch{}}
   for(let i=0;i<Math.min(imgs.length,cap);i++)if(!imgs[i].hasAttribute('alt'))noAlt++;
   for(let i=0;i<Math.min(links.length,cap);i++){try{if(new URL(links[i].href).protocol==='http:')httpLinks++;}catch{}}
-  const nav=performance.getEntriesByType('navigation')[0];const timing=nav?{domMs:Math.round(nav.domContentLoadedEventEnd),loadMs:Math.round(nav.loadEventEnd),ttfbMs:Math.round(nav.responseStart)}:null;
-  return {host:location.hostname,scheme:location.protocol.slice(0,-1),title:trim(document.title,200),description:meta('description'),robots:meta('robots'),canonicalPresent:!!document.querySelector('link[rel="canonical"]'),h1:document.getElementsByTagName('h1').length,images:imgs.length,noAlt,links:links.length,httpLinks,forms:forms.length,insecureForms,scripts:scripts.length,mixed,thirdParty:[...thirdParty],technology:[...tech],cspMeta:!!document.querySelector('meta[http-equiv="Content-Security-Policy" i]'),timing,limited:[forms.length,imgs.length,links.length,scripts.length].some(n=>n>cap)};
+  const nav=performance.getEntriesByType('navigation')[0];
+  const resources=performance.getEntriesByType('resource').slice(0,2000);
+  const resourceCount=resources.length;
+  const transferred=resources.reduce((total,r)=>total+(Number.isFinite(r.transferSize)?r.transferSize:0),0);
+  const secureContext=window.isSecureContext;const timing=nav?{domMs:Math.round(nav.domContentLoadedEventEnd),loadMs:Math.round(nav.loadEventEnd),ttfbMs:Math.round(nav.responseStart)}:null;
+  return {resourceCount,transferred,secureContext,host:location.hostname,scheme:location.protocol.slice(0,-1),title:trim(document.title,200),description:meta('description'),robots:meta('robots'),canonicalPresent:!!document.querySelector('link[rel="canonical"]'),h1:document.getElementsByTagName('h1').length,images:imgs.length,noAlt,links:links.length,httpLinks,forms:forms.length,insecureForms,scripts:scripts.length,mixed,thirdParty:[...thirdParty],technology:[...tech],cspMeta:!!document.querySelector('meta[http-equiv="Content-Security-Policy" i]'),timing,limited:[forms.length,imgs.length,links.length,scripts.length].some(n=>n>cap)};
 }

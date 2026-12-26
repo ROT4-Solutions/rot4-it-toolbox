@@ -4,7 +4,7 @@
   <p>Website intelligence and passive security observations, directly in your browser.</p>
   <p>
     <a href="https://github.com/ROT4-Solutions/rot4-it-toolbox/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/ROT4-Solutions/rot4-it-toolbox/actions/workflows/ci.yml/badge.svg"></a>
-    <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-0ea5a4">
+    <img alt="Version 2.0.0" src="https://img.shields.io/badge/version-2.0.0-0ea5a4">
     <img alt="Manifest V3" src="https://img.shields.io/badge/Chrome-Manifest%20V3-2563eb">
     <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue">
   </p>
@@ -18,15 +18,15 @@ A lightweight, dependency-free Chrome extension for IT teams, web administrators
 | Module | What it shows |
 | --- | --- |
 | Hosting | Public DNS addresses, approximate country/city, ASN and network organization |
-| DNS | A, AAAA, NS, MX and TXT records for the exact hostname |
-| Email security | SPF and DMARC publication indicators; DKIM selector required |
+| DNS | A, AAAA, NS, MX, TXT, CNAME, CAA and SOA; resolver DNSSEC indication for the exact hostname |
+| Email security | SPF and DMARC publication indicators; on-demand DKIM selector lookup |
 | Technology | Observed CMS and script indicators |
-| Security | HTTP/HTTPS scheme, insecure form/script references and CSP meta tag |
+| Security | HTTP/HTTPS scheme, insecure markup references; explicit credential-free origin HEAD header check |
 | SEO | Title, description, headings, image alt indicators and links |
-| Performance | Navigation timing and external script hostnames |
-| Reporting | Local JSON export |
+| Performance | Navigation timing, external script hostnames and sampled transfer sizes |
+| Reporting | Local JSON and standalone HTML export |
 
-The English-language popup uses a single-open accordion with a dark navy and teal interface.
+The English-language popup uses a single-open accordion with a dark navy interface, light theme toggle and the ROT4 falcon icon.
 
 ## Getting started
 1. [Download the repository ZIP](https://github.com/ROT4-Solutions/rot4-it-toolbox/archive/refs/heads/main.zip) and extract it.
@@ -52,6 +52,7 @@ popup.html / css    Accessible accordion interface
 popup.mjs           UI state, consent and report export
 inspect.mjs         Read-only page metadata inspection
 model.mjs           Target validation and DNS / IP lookups
+diagnostics.mjs     Explicit origin header check and escaped HTML reports
 icons/              Local PNG extension icons
 test/               Dependency-free automated tests
 .github/workflows/  Continuous integration
@@ -64,10 +65,14 @@ node --test
 node --check model.mjs
 node --check inspect.mjs
 node --check popup.mjs
+node --check diagnostics.mjs
 ```
 
 ## Limitations
-Public DNS results need not match the browser connection. CDN/anycast can obscure origin hosting; geolocation is approximate. DNS/email indicators concern the exact hostname, not necessarily its parent domain. DKIM, TLS certificates and response headers are not assessed. No vulnerability certification. External provider quotas, accuracy and terms may change. Automated tests do not substitute for real Chrome installation testing.
+Public DNS results need not match the browser connection. CDN/anycast can obscure origin hosting; geolocation is approximate. DNS/email indicators concern the exact hostname, not necessarily its parent domain. DKIM checks publication only for the entered selector. TLS certificate issuer/expiry and cookie attributes are not assessed. Header observations come from an explicit credential-free HEAD request to the origin root, not the actual tab response; redirects and unavailable responses are reported as such. DNSSEC indicates resolver authentication of the A response, not a full domain audit. CDN detection is heuristic. No vulnerability certification. External provider quotas, accuracy and terms may change. Automated tests do not substitute for real Chrome installation testing.
+
+## Chrome Web Store preparation
+See [STORE_LISTING.md](STORE_LISTING.md) for packaging, listing copy and disclosure notes.
 
 ## Contributing
 Report reproducible non-security issues using the issue tracker. For potential vulnerabilities, follow [SECURITY.md](SECURITY.md). See [CONTRIBUTING.md](CONTRIBUTING.md).
